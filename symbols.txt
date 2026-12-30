@@ -1,0 +1,57 @@
+A list of all the symbols used, especially relevant for the lexer : 
+
+<TYPE,int>
+<TYPE,float>
+<TYPE,string>
+<TYPE,bool>
+
+<KEYWORD,array>
+<KEYWORD,final>
+<KEYWORD,coll>
+<KEYWORD,def>
+<KEYWORD,return>
+<KEYWORD,for>
+<KEYWORD,if>
+<KEYWORD,else>
+<KEYWORD,not>
+
+<IDENTIFIER, value> -> variables in general
+
+<NUMBER, value> -> ints
+<FLOAT, val.ue> -> floats
+<BOOL, value>
+<STRING, value> -> strings, ex : "LELLO"
+<COLLECTION, value> -> name of a structure
+
+<MULTIPLY,>
+<DIVIDE,>
+<ADD,>
+<SUBTRACT,>
+<MODULO,>
+
+<OR,>
+<AND,>
+
+<ASSIGN,> -> simple =
+
+<COMPARISON,>>
+<COMPARISON,>=>
+<COMPARISON,<>
+<COMPARISON,<=>
+<COMPARISON,=/=>
+<COMPARISON,==>
+
+<BRACKET,{>
+<BRACKET,}>
+
+<BRACKET,[>
+<BRACKET,]>
+
+<BRACKET,(>
+<BRACKET,)>
+
+<SEMICOLON,>
+<COMA,>
+<DOT,>
+
+<END,> 

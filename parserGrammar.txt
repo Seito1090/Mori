@@ -1,0 +1,595 @@
+Parser grammar
+
+potential improvements : lexer add the ->
+
+program: 
+	This statement should be the basic block of the parser, the starting point so to speak. 
+
+	Rules: 
+		program ->
+				0 block
+
+	Lookaheads: 
+		block_la -> 0
+
+
+block:
+	This state represents a sequence of statements, used at the top level and inside {} blocks.
+
+	Rules:
+		block ->
+				  1 statement block
+				| 2 epsilon
+	
+	Lookaheads: 
+		statement_la  	-> 1
+		FOLLOW (})		-> 2
+
+
+statement:
+	This state is supposed to be used for general parsing of any statement, it supports : 
+		- Variable declaration
+		- Assignments
+		- Function declaration
+		- Function calls
+		- While loops
+		- For loops
+		- Collections declaration
+		- Collections assignment
+		- Return statements 
+	
+	Rules:
+		statement -> 
+				  3 declaration
+				| 4 <IDENTIFIER, / > identifierStatement			   
+				| 5 functionDefinition
+				| 6 whileStatement
+				| 7 forStatement
+				| 8 ifElseStatement
+				| 9 collectionStatement
+				| 10 returnStatement
+
+	Lookaheads: 
+		final / type	 -> 3
+		id 			     -> 4
+		def 	 		 ->	5
+		while    		 -> 6
+		for 	 		 ->	7
+		if 	 			 ->	8
+		coll / collid	 ->	9
+		return 			 -> 10
+
+
+declaration: 
+	This should be used for declarations of variables and arrays. Those are the cases that it should take into account :
+		- INT c;
+		- INT b = 2*3;
+		- final INT a = 2;
+		- FLOAT[] array = new ARRAY FLOAT[];
+	
+	Rules: 
+		declaration ->
+				11 finalOption <TYPE, / >  arrayOption <IDENTIFIER, />  assignmentStatement  <SEMICOLON, > 
+
+	Lookaheads: 
+		final / type  -> 11
+
+
+identifierStatement: 
+	This is used to differentiate the cases of function calls and simple variable statements since they are both lexed as identifiers. We distinguish those 2 cases here : 
+		print(arguments);
+		a = 26;
+
+	Rules: 
+		identifierStatement ->
+				  12 assignmentStatement <SEMICOLON, > 
+				| 13 <BRACKET, ( >    functionCallArguments <BRACKET, ) > <SEMICOLON, >
+
+	Lookaheads: 
+		assign_la 	-> 12
+		bracket (	-> 13
+
+
+functionDefinition: 
+	This state represents the declaration of a function, we need to split the 2 following cases:
+		- def func(...){...}
+		- def INT func(...){...}
+		- def Col func(...){...}
+	Both of them should lead to the function body that is encapped in brackets. (When the type is specified, we also have to match the return statement. TODO LATER) 
+
+	Rules:
+		functionDefinition -> 
+				14 <KEYWORD, def> functionType <IDENTIFIER, / > <BRACKET, ( > functionArguments <BRACKET, ) > <BRACKET, { > block <BRACKET, } >
+
+	Lookaheads: 
+		def 	-> 14
+
+
+whileStatement: 
+	This should be used to parse while loops. They take the following form : 
+		while (condition){code}
+	
+	Rules: 
+		whileStatement ->
+				15 <KEYWORD, while> <BRACKET, ( > logicalExpression <BRACKET, ) > <BRACKET, { > block <BRACKET, } >
+
+	Lookaheads: 
+		while 	-> 15
+
+
+forStatement: 
+	This should be used to parse for loops. They take the following form: 
+		for (TYPE IDENTIFIER ; RANGE ; STEP) {code}
+
+	Rules: 
+		forStatement ->
+					16 <KEYWORD, for> <BRACKET, ( > forConditions <BRACKET, ) > <BRACKET, { > block <BRACKET, } >
+
+	Lookaheads: 
+		for 	-> 16
+
+
+ifElseStatement: 
+	This should parse an if statement and a potential else following it. 
+		if (condition) {code} else {code}
+	
+	Rules: 
+		ifElseStatement ->
+				17 <KEYWORD, if> <BRACKET, ( > logicalExpression <BRACKET, ) > <BRACKET, { > block <BRACKET, } > elseStatement 
+
+	Lookaheads: 
+		if 		-> 17
+
+
+elseStatement:
+	This state should be called after an if statement has been parsed to check for a potential else logic. 
+	
+	Rules:
+		elseBlock -> 
+			   	  18 <KEYWORD, else> <BRACKET, { > block <BRACKET, } >
+				| 19 epsilon
+			 
+	Lookaheads:
+		else 	-> 18
+		FOLLOW  -> 19
+
+
+collectionStatement: 
+	This should be used to prase collection related code. 
+	
+	Rules: 
+		collectionStatement ->
+				  20 <KEYWORD, coll> <COLLIDENTIFIER, / > <BRACKET, { > collectionFieldsDeclaration <BRACKET, } >
+			    | 21 <COLLIDENTIFIER, / > <IDENTIFIER, / > assignmentStatement <SEMICOLON, >
+		collid 	-> 21
+
+	Lookaheads: 
+		coll 	-> 20
+		collid 	-> 21
+
+
+assignmentStatement: 
+	This should be used whenever we have a statement with an assignment somewhere and we are parsing after the equals sign, for example : 
+			c[3] = 1234; 
+			c[1].x = 12; 
+			c.name = "bob"; 
+			c.x[1] = 2;
+
+	Rules: 
+		assignmentStatement ->
+				  22 <ASSIGN, >  logicalExpression 
+				| 23 <BRACKET, [ > logicalExpression <BRACKET, ] > assignmentStatement
+				| 24 <DOT, > <IDENTIFIER, / > assignmentStatement
+				| 25 epsilon
+
+	Lookaheads: 
+		= 		-> 22
+		[ 		-> 23
+		. 		-> 24
+		FOLLOW 	-> 25
+
+
+finalOption: 
+	This should for now be used to determine wether we have a final keyword when declaring a variable, can be later expanded. It distinguishes those 2 cases: 
+		final INT a 
+		INT b 
+		
+	Rules: 	
+		finalOption ->
+				  26 <KEYWORD, final>
+				| 27 epsilon
+
+	Lookaheads: 
+		final 	-> 26
+		type	-> 27
+
+
+functionType: 
+	This is a helper state, it determines if the type of a function is a type, collection or void. 
+
+	Rules: 
+		functionType ->
+				  28 <TYPE, / > arrayOption  
+				| 29 <COLLIDENTIFIER, / > arrayOption
+				| 30 epsilon
+	
+	Lookaheads: 
+		type 	-> 28
+		collid	-> 29
+		FOLLOW	-> 30
+
+
+arrayOption:
+	This state is supposed to be used to determine if a declaration of a type is an array or not, it differentiates between those 2 cases: 
+		- FLOAT[] 
+		- FLOAT   
+
+	Rules: 
+		arrayOption -> 
+				  31 <BRACKET, [ > <BRACKET, ] > 
+				| 32 epsilon
+	Lookaheads:
+		[ 		-> 31
+		FOLLOW 	-> 32
+
+
+collectionFieldsDeclaration:
+	This state should parse the fields for a collection declaration, thore are defined as follows :
+		type id; type id; ... type id;
+		
+	Rules: 
+		collectionFieldsDeclaration -> 
+				  33 <TYPE, / > arrayOption <IDENTIFIER, /> <SEMICOLON, > collectionFieldsDeclaration 
+				| 34 epsilon
+
+	Lookaheads:
+		type	-> 33
+		/		-> 34
+
+
+functionArguments: 
+	This state is supposed to be used to parse the arguments of a function call. The brackets are already parsed / will be in the parent state. This represents the following cases:
+		func(a, b);
+		func(func2(a,b)); 
+		func(INT a, INT[] b);
+		func(Collecttion[]); 
+		func(c, d, Collection, INT ARRAY [size]); 
+		func();
+		
+	Rules: 
+		functionArguments ->
+				  35 <TYPE, / > arrayOption arrayKeywordOption identifierArgumentOption functionArguments_p
+				| 36 <IDENTIFIER, / > functionArguments_p
+				| 37 <COLLIDENTIFIER, / > arrayOption identifierArgumentOption functionArguments_p
+				| 38 epsilon 
+    
+	Lookaheads:
+		type	-> 35
+		id	 	-> 36
+		collid 	-> 37
+		FOLLOW	-> 38
+
+
+functionArguments_p: 
+	This state eliminates the left recursion in the state above. 
+
+	Rules: 
+		functionArguments_p ->
+				  39 <COMA, > functionArguments
+				| 40 <BRACKET, ( > functionArguments <BRACKET, ) > functionArguments
+				| 41 epsilon 
+
+	Lookaheads: 
+		, 		-> 39
+		(		-> 40
+		FOLLOW	-> 41
+
+
+identifierArgumentOption:
+	This state should be used to differentiate identifiers from array accesses when parsing the arguments of a collection for example. 
+
+	Rules: 
+		identifierArgumentOption -> 
+				  42 <IDENTIFIER, / >
+				| 43 <BRACKET, [ >  logicalExpression <BRACKET, ] >
+
+	Lookaheads: 
+		id 		-> 42
+		[		-> 43
+
+
+arrayKeywordOption: 
+	This checks if we have an array declared, ie : 
+		INT[] c = INT ARRAY [5];
+		
+	Rules:
+		arrayKeywordOption ->
+				  44 <KEYWORD, array> 
+				| 45 epsilon
+	
+	Lookaheads: 
+		array 	-> 	44
+		FOLLOW	-> 	45
+		
+
+forConditions: 
+	This state should be used to parse the different conditions in the for loop. In our language, it looks like this:
+		for (INT a; 1 -> 100; a + 1){...}
+	Brackets parsed in parent state.
+	
+	Rules:
+		forConditions ->
+				46 typeOption <IDENTIFIER, / > <SEMICOLON, > logicalExpression <SUBTRACT, > <COMPARISON, > > logicalExpression <SEMICOLON, > logicalExpression 
+	
+	Lookaheads: 
+		type / id -> 46
+
+
+typeOption:
+	This is here to support those cases: 
+		- for (a; ...){...}
+		- for (INT a; ...){...}
+	
+	Rules:
+		typeOption ->
+			  	  47 <TYPE, / >
+				| 48 epsilon
+	
+	Lookaheads: 
+		type 	-> 47
+		FOLLOW	-> 48
+
+
+returnStatement:
+	This state should be used to parse a return statement. 
+	
+	Rules:
+		returnStatement ->
+				  49 <KEYWORD, return> returnExpression <SEMICOLON, > 
+				| 50 epsilon
+	
+	Lookaheads: 
+		return 	-> 49
+		FOLLOW 	-> 50
+		
+		
+returnExpression:
+	This state should be used to parse the return expression. Semicolon and return keyword parsed in parent state.
+		return v*v; 
+		return Point(p[0].x+p[1].x, p[0].y+p[1].y); 
+	
+	Rules: 
+		returnExpression -> 
+			      51 logicalExpression
+			    | 52 epsilon
+	
+	Lookaheads:
+		logicalExpression_la -> 51
+		FOLLOW 	-> 52
+
+
+logicalExpression:
+	This state should be used to parse the following cases: 
+		- Comparisons
+		- Math opetations (+ / - % *)
+		- Not function 
+		- Strings
+		- Boolean
+		
+	Rule:
+		logicalExpression ->
+				53 comparison bitwise		
+
+	Lookaheads:
+		comparion 	-> 53
+
+
+bitwise: 
+	This should be able to parse statements with logical operators AND and OR. 
+
+	Rules: 
+		bitwise ->
+    		  	  54 <AND, > comparison bitwise
+    			| 55 <OR, > comparison bitwise
+    			| 56 epsilon
+
+	Lookaheads: 
+		&& 		-> 54
+		|| 		-> 55
+		/ 		-> 56
+
+	
+comparison: 
+	This should be able to parse statements with comparison operations. 
+
+	Rule:
+		comparison -> 
+				57 addSub comparison_p 
+
+	Lookaheads:
+		addSub	-> 57
+		
+
+comparison_p: 
+	State to avoid the left recursive part of the previous state.
+
+	Rule:
+		comparison_p -> 
+				  58 <COMPARISON, / > addSub
+			    | 59 epsilon
+
+	Lookaheads:
+		cmp 	-> 58
+		/ 		-> 59
+
+
+addSub:
+	This state should parse additions and subractions. 
+
+	Rule:
+		addSub -> 
+				60 multDivMod addSub_p
+
+	Lookaheads:
+		multDivMod -> 60
+
+	
+addSub_p:
+	State to avoid the left recursive part of the previous state.
+
+	Rule:
+		addSub_p ->
+				  61 <ADD, > multDivMod addSub_p
+			  	| 62 <SUBTRACT, > multDivMod addSub_p
+			  	| 63 epsilon
+
+	Lookaheads:
+		+ 		-> 61
+		- 		-> 62
+		/ 		-> 63
+	
+
+multDivMod: 
+	This state should parse multiplications, divisions and modulos. 
+
+	Rule:
+		multDivMod -> 
+				64 unary multDivMod_p
+			
+	Lookaheads:
+		unary 	-> 64
+
+		
+multDivMod_p:
+	State to avoid the left recursive part of the previous state.
+
+	Rule:
+		multDivMod_p ->
+				  65 <MULTIPLY, > unary multDivMod_p
+			    | 66 <DIVIDE, > unary multDivMod_p
+			    | 67 <MODULO, > unary multDivMod_p
+			    | 68 epsilon
+
+	Lookaheads:
+		*		-> 65 
+		/ 		-> 66
+		% 		-> 67
+		else 	-> 68
+
+
+unary: 
+	This state matches unary operations.
+
+	Rules:
+		unary -> 
+			  	  69 <UNARY, / > unary 
+				| 70 postfix_expression
+
+	Lookaheads:
+		- 		-> 69
+		postfix_expression -> 70
+
+
+postfix_expression:
+
+	Rules:
+		postfix_expression ->
+				71 primary postfix
+
+	Lookaheads:
+		primary 	-> 71
+
+
+postfix:
+	This state allows arbitrary interleaving of indexing, field access, and function calls (e.g. a[0].x()).
+
+	Rules:
+		postfix ->
+				  72 <BRACKET, [ > logicalExpression <BRACKET, ] > postfix
+				| 73 <DOT, > <IDENTIFIER, / > postfix
+				| 74 <BRACKET, ( > functionCallArguments <BRACKET, ) > postfix
+				| 75 epsilon
+	Lookaheads:
+		[ 		-> 72
+		. 		-> 73
+		(		-> 74
+		/ 		-> 75
+
+
+functionCallArguments:
+	This should parse the arguments of a function call.
+
+	Rules:
+		functionCallArguments ->
+				  76 logicalExpression functionCallArguments_p
+				| 77 epsilon
+	
+	Lookaheads: 
+		logicalExpression -> 76
+		/ 		-> 77
+
+
+functionCallArguments_p:
+	State to avoid the left recursive part of the previous state. 
+
+	Rules:
+		functionCallArguments_p ->
+				  78 <COMA, > functionCallArguments
+				| 79 epsilon
+
+	Lookaheads: 
+		, 		-> 78
+		/ 		-> 79
+
+
+primary:
+	This state matches raw terms.
+
+	Rules:	
+		primary -> 
+				  80 <BRACKET, ( > logicalExpression <BRACKET, ) >
+				| 81 <IDENTIFIER, / >
+				| 82 <NUMBER, >
+				| 83 <BOOL, >
+				| 84 <STRING, >
+				| 85 <FLOAT, >
+				| 86 <TYPE, /> <KEYWORD, array> <BRACKET, [> logicalExpression <BRACKET, ]>
+				| 87 <COLLIDENTIFIER, /> <BRACKET, (> collectionArguments <BRACKET, )>
+
+	Lookaheads:
+		(		-> 80
+		id 		-> 81
+		num		-> 82
+		bool 	-> 83
+		str 	-> 84
+		foat 	-> 85
+		type	-> 86
+		collid 	-> 87
+
+
+collectionArguments:
+	This state should be used when parsing the different arguments you put in a collection creation. Brackets and the identifier is parsed by parent states.
+		Person("me", Point(3,7), INT ARRAY [i*2])
+	
+	Rules: 
+		collectionArguments ->
+				  88 logicalExpression collectionArguments_p 
+				| 89 epsilon
+
+	Lookaheads: 
+		logicalExpression -> 88
+		/ 		-> 89
+				   
+
+collectionArguments_p: 
+	This state is here to prevent those cases to be accepted by the parser :
+		Person("me" Point(3,7))
+		
+	Rules: 
+		collectionArguments_p -> 
+				  90 <COMA, > collectionArguments
+				| 91 epsilon
+	
+	Lookaheads: 
+		, 		-> 90
+		/ 		-> 91
